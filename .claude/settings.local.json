@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun add:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(bun test:*)",
+      "Bash(bunx tsc:*)",
+      "Bash(npm run:*)",
+      "Bash(bun x:*)",
+      "Bash(grep -l \"RoomType\\\\|StructureType\" src/types/*.ts)",
+      "Bash(grep \"RoomType\" src/types/*.ts)",
+      "Bash(npm test:*)"
+    ]
+  }
+}

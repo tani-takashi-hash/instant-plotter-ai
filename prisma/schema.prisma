@@ -1,0 +1,38 @@
+// Prisma スキーマ — instant-plotter-ai
+// DB: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// シミュレーション保存履歴（将来的なユーザー機能用）
+model SimulationHistory {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// 土地面積 (m²)
+  landArea Float
+  /// 前面道路幅員 (m)
+  roadWidth Float
+  /// 用途地域コード
+  zoningType String
+  /// 指定建蔽率 (%)
+  designatedCoverageRatio Float
+  /// 指定容積率 (%)
+  designatedFloorAreaRatio Float
+  /// 希望間取り
+  preferredRoomType String
+  /// 希望階数
+  preferredMaxFloors Int
+
+  /// 計算結果 JSON（SimulationResult 型）
+  resultJson Json
+
+  @@map("simulation_histories")
+}
