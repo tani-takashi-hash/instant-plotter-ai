@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import type { FloorPlanType, RegulatoryInput, StructureType, ZoningType } from "@/types/simulation";
+import { useEffect, useState } from "react";
+import type {
+  FloorPlanType,
+  RegulatoryInput,
+  StructureType,
+  ZoningFetchResult,
+  ZoningType,
+} from "@/types/simulation";
 import {
   FLOOR_PLAN_TYPE_INFO,
   STRUCTURE_TYPE_INFO,
@@ -10,6 +16,8 @@ import {
 
 interface RegulatoryInputFormProps {
   initialValues?: Partial<RegulatoryInput>;
+  zoningFetchResult?: ZoningFetchResult | null;
+  isZoningLoading?: boolean;
   onBack: () => void;
   onSubmit: (data: RegulatoryInput) => void;
 }
@@ -25,6 +33,8 @@ const STRUCTURE_KEYS = Object.keys(STRUCTURE_TYPE_INFO) as StructureType[];
 
 export default function RegulatoryInputForm({
   initialValues,
+  zoningFetchResult,
+  isZoningLoading,
   onBack,
   onSubmit,
 }: RegulatoryInputFormProps) {
@@ -47,6 +57,17 @@ export default function RegulatoryInputForm({
     initialValues?.structureType ?? "auto",
   );
   const [errors, setErrors] = useState<Partial<Record<keyof RegulatoryInput, string>>>({});
+
+  // Gemini / 静的データ取得結果をフォームに反映
+  useEffect(() => {
+    if (!zoningFetchResult) return;
+    if (zoningFetchResult.zoningType) {
+      setZoningType(zoningFetchResult.zoningType);
+    }
+    if (zoningFetchResult.parkingObligationRate !== null) {
+      setParkingObligationRate(zoningFetchResult.parkingObligationRate.toString());
+    }
+  }, [zoningFetchResult]);
 
   function validate(): boolean {
     const next: Partial<Record<keyof RegulatoryInput, string>> = {};
@@ -77,10 +98,78 @@ export default function RegulatoryInputForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      {/* 条例情報取得ステータスバナー */}
+      {isZoningLoading && (
+        <div
+          className="rounded-lg px-4 py-3 text-sm flex items-center gap-2"
+          style={{ backgroundColor: "#f0f9ff", color: "#0c4a6e", border: "1px solid #bae6fd" }}
+        >
+          <span className="inline-block w-4 h-4 rounded-full border-2 border-t-transparent animate-spin shrink-0"
+            style={{ borderColor: "#7dd3fc", borderTopColor: "#0284c7" }}
+          />
+          AIが用途地域・条例情報を取得中…
+        </div>
+      )}
+
+      {!isZoningLoading && zoningFetchResult?.source === "gemini" && (
+        <div
+          className="rounded-lg px-4 py-3 text-sm flex items-center gap-2"
+          style={{ backgroundColor: "#f0fdf4", color: "#166534", border: "1px solid #86efac" }}
+        >
+          <span className="text-base">✓</span>
+          <span>
+            <strong>AIが条例情報を取得しました（概算）</strong>
+            　用途地域・駐車場付置義務をフォームに反映しました。内容を確認のうえ必要に応じて修正してください。
+          </span>
+        </div>
+      )}
+
+      {!isZoningLoading && zoningFetchResult?.source === "static" && (
+        <div
+          className="rounded-lg px-4 py-3 text-sm flex items-center gap-2"
+          style={{ backgroundColor: "#fefce8", color: "#854d0e", border: "1px solid #fde047" }}
+        >
+          <span className="text-base">📋</span>
+          <span>
+            <strong>参考データを反映しました</strong>
+            　主要都市の標準的な数値です。実際の条例を必ずご確認ください。
+          </span>
+        </div>
+      )}
+
+      {!isZoningLoading && zoningFetchResult === null && (
+        <div
+          className="rounded-lg px-4 py-3 text-sm flex items-center gap-2"
+          style={{ backgroundColor: "#fefce8", color: "#854d0e", border: "1px solid #fde047" }}
+        >
+          <span className="text-base">⚠</span>
+          <span>
+            <strong>条例取得失敗・手入力してください</strong>
+            　自治体の都市計画情報またはZマップでご確認ください。
+          </span>
+        </div>
+      )}
+
       {/* 用途地域 */}
       <div className={fieldClass}>
         <label className={labelClass} style={{ color: "var(--color-charcoal)" }}>
           用途地域 <span className="text-red-500">*</span>
+          {zoningFetchResult?.source === "gemini" && (
+            <span
+              className="ml-2 text-xs font-normal px-1.5 py-0.5 rounded"
+              style={{ backgroundColor: "#dcfce7", color: "#166534" }}
+            >
+              AI取得
+            </span>
+          )}
+          {zoningFetchResult?.source === "static" && (
+            <span
+              className="ml-2 text-xs font-normal px-1.5 py-0.5 rounded"
+              style={{ backgroundColor: "#fef9c3", color: "#854d0e" }}
+            >
+              参考値
+            </span>
+          )}
         </label>
         <select
           value={zoningType}
@@ -177,6 +266,20 @@ export default function RegulatoryInputForm({
       <div className={fieldClass}>
         <label className={labelClass} style={{ color: "var(--color-charcoal)" }}>
           駐車場付置義務
+          {zoningFetchResult?.parkingObligationRate !== null &&
+            zoningFetchResult?.source !== "manual" && (
+              <span
+                className="ml-2 text-xs font-normal px-1.5 py-0.5 rounded"
+                style={{
+                  backgroundColor:
+                    zoningFetchResult?.source === "gemini" ? "#dcfce7" : "#fef9c3",
+                  color:
+                    zoningFetchResult?.source === "gemini" ? "#166534" : "#854d0e",
+                }}
+              >
+                {zoningFetchResult?.source === "gemini" ? "AI取得" : "参考値"}
+              </span>
+            )}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className={fieldClass}>

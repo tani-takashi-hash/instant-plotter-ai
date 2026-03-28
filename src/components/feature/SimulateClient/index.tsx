@@ -9,7 +9,13 @@ import FloorPlanViewer from "@/components/feature/FloorPlanViewer";
 import ElevationViewer from "@/components/feature/ElevationViewer";
 import SitePlanViewer from "@/components/feature/SitePlanViewer";
 import { runSimulation } from "@/lib/simulationMock";
-import type { LandInput, RegulatoryInput, SimulationResult } from "@/types/simulation";
+import type {
+  LandInput,
+  RegulatoryInput,
+  SimulationResult,
+  ZoningFetchResult,
+} from "@/types/simulation";
+import { trpc } from "@/lib/trpc/client";
 
 type Step = 1 | 2 | 3;
 
@@ -106,11 +112,34 @@ export default function SimulateClient() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<VisualizerTab["id"]>("floor");
+  const [zoningFetchResult, setZoningFetchResult] = useState<ZoningFetchResult | null | undefined>(
+    undefined,
+  );
+  const [isZoningLoading, setIsZoningLoading] = useState(false);
+
+  const fetchZoning = trpc.zoning.fetchByAddress.useMutation();
 
   async function handleLandSubmit(data: LandInput) {
     setLandInput(data);
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
+
+    // Gemini / 静的データで条例情報を取得
+    setIsZoningLoading(true);
+    setZoningFetchResult(undefined);
+    try {
+      const result = await fetchZoning.mutateAsync({
+        prefecture: data.prefecture,
+        city: data.city,
+        streetAddress: data.streetAddress,
+      });
+      setZoningFetchResult(result);
+    } catch {
+      // NOT_FOUND または Gemini 失敗 → null で手入力を促す
+      setZoningFetchResult(null);
+    } finally {
+      setIsZoningLoading(false);
+    }
   }
 
   async function handleRegulatorySubmit(data: RegulatoryInput) {
@@ -148,6 +177,13 @@ export default function SimulateClient() {
     setRegulatoryInput(null);
     setResult(null);
     setError(null);
+    setZoningFetchResult(undefined);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleBackToStep2() {
+    setStep(2);
+    setResult(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -258,6 +294,8 @@ export default function SimulateClient() {
             >
               <RegulatoryInputForm
                 initialValues={regulatoryInput ?? undefined}
+                zoningFetchResult={zoningFetchResult}
+                isZoningLoading={isZoningLoading}
                 onBack={() => setStep(1)}
                 onSubmit={handleRegulatorySubmit}
               />
@@ -285,6 +323,35 @@ export default function SimulateClient() {
                       {landInput?.city}　{landInput?.landArea}㎡の土地
                     </p>
                   </div>
+
+                  {/* 戻るボタン群 */}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={handleBackToStep2}
+                      className="rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:opacity-80"
+                      style={{
+                        borderColor: "var(--color-border-dark)",
+                        color: "var(--color-charcoal)",
+                        backgroundColor: "var(--color-surface)",
+                      }}
+                    >
+                      ← 条件を修正する
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="rounded-lg border px-4 py-2 text-sm font-medium transition-colors hover:opacity-80"
+                      style={{
+                        borderColor: "var(--color-border-dark)",
+                        color: "var(--color-accent)",
+                        backgroundColor: "var(--color-surface)",
+                      }}
+                    >
+                      最初からやり直す
+                    </button>
+                  </div>
+
                   <RevenueBoard result={result} />
                 </div>
 
@@ -351,20 +418,6 @@ export default function SimulateClient() {
                       この概算結果をもとに、建築士・不動産専門家に正式な事前調査をご依頼ください。
                       実際の建築可否・容積率・収益は専門家による詳細調査が必要です。
                     </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={handleReset}
-                        className="text-xs rounded-lg border px-3 py-1.5 font-medium transition-colors hover:opacity-80"
-                        style={{
-                          borderColor: "var(--color-accent)",
-                          color: "var(--color-accent)",
-                          backgroundColor: "transparent",
-                        }}
-                      >
-                        条件を変えて再試算
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>

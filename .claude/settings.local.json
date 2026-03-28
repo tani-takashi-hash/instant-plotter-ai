@@ -10,7 +10,9 @@
       "Bash(bun x:*)",
       "Bash(grep -l \"RoomType\\\\|StructureType\" src/types/*.ts)",
       "Bash(grep \"RoomType\" src/types/*.ts)",
-      "Bash(npm test:*)"
+      "Bash(npm test:*)",
+      "Bash(bun run:*)",
+      "Bash(bun remove:*)"
     ]
   }
 }

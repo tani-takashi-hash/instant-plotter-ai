@@ -1,8 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { LandInput, Prefecture } from "@/types/simulation";
+import type { GeoPoint, LandInput, Prefecture } from "@/types/simulation";
 import { PREFECTURES } from "@/types/simulation";
+import dynamic from "next/dynamic";
+
+const GoogleMapPlot = dynamic(() => import("./GoogleMapPlot"), { ssr: false });
 
 interface LandInputFormProps {
   initialValues?: Partial<LandInput>;
@@ -30,9 +33,14 @@ export default function LandInputForm({ initialValues, onSubmit }: LandInputForm
   const [surveyFile, setSurveyFile] = useState<File | null>(
     initialValues?.surveyFile ?? null,
   );
+  const [polygon, setPolygon] = useState<GeoPoint[]>(
+    initialValues?.polygon ?? [],
+  );
   const [errors, setErrors] = useState<Partial<Record<keyof LandInput, string>>>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fullAddress = [prefecture, city, streetAddress].filter(Boolean).join("");
 
   function validate(): boolean {
     const next: Partial<Record<keyof LandInput, string>> = {};
@@ -56,12 +64,25 @@ export default function LandInputForm({ initialValues, onSubmit }: LandInputForm
       frontageWidth: frontageWidth ? Number(frontageWidth) : null,
       isCornerLot,
       surveyFile,
+      polygon: polygon.length >= 3 ? polygon : undefined,
     });
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
     setSurveyFile(file);
+  }
+
+  function handleAreaCalculated(areaSqm: number) {
+    setLandArea(areaSqm.toString());
+  }
+
+  function handleFrontageCalculated(frontageM: number) {
+    setFrontageWidth(frontageM.toString());
+  }
+
+  function handlePolygonChanged(pts: GeoPoint[]) {
+    setPolygon(pts);
   }
 
   return (
@@ -118,11 +139,32 @@ export default function LandInputForm({ initialValues, onSubmit }: LandInputForm
         />
       </div>
 
+      {/* Google Maps 敷地プロット */}
+      <div className={fieldClass}>
+        <label className={labelClass} style={{ color: "var(--color-charcoal)" }}>
+          地図で敷地を指定（任意）
+        </label>
+        <GoogleMapPlot
+          onAreaCalculated={handleAreaCalculated}
+          onFrontageCalculated={handleFrontageCalculated}
+          onPolygonChanged={handlePolygonChanged}
+          initialAddress={fullAddress || undefined}
+        />
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* 土地面積 */}
         <div className={fieldClass}>
           <label className={labelClass} style={{ color: "var(--color-charcoal)" }}>
             土地面積（㎡）<span className="text-red-500">*</span>
+            {polygon.length >= 3 && (
+              <span
+                className="ml-2 text-xs font-normal px-1.5 py-0.5 rounded"
+                style={{ backgroundColor: "#dcfce7", color: "#166534" }}
+              >
+                地図から自動入力
+              </span>
+            )}
           </label>
           <div className="relative">
             <input
@@ -157,6 +199,14 @@ export default function LandInputForm({ initialValues, onSubmit }: LandInputForm
             <span className="ml-1 text-xs font-normal" style={{ color: "var(--color-accent)" }}>
               任意
             </span>
+            {polygon.length >= 3 && (
+              <span
+                className="ml-2 text-xs font-normal px-1.5 py-0.5 rounded"
+                style={{ backgroundColor: "#dcfce7", color: "#166534" }}
+              >
+                地図から自動入力
+              </span>
+            )}
           </label>
           <div className="relative">
             <input

@@ -87,6 +87,21 @@ export const STRUCTURE_TYPE_INFO = {
 
 export type StructureType = keyof typeof STRUCTURE_TYPE_INFO;
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface ZoningFetchResult {
+  zoningType: ZoningType | null;
+  buildingCoverageRatio: number | null;
+  floorAreaRatio: number | null;
+  parkingObligationRate: number | null;
+  minUnitArea: number | null;
+  greenRatio: number | null;
+  source: "gemini" | "static" | "manual";
+}
+
 export interface LandInput {
   prefecture: Prefecture;
   city: string;
@@ -95,6 +110,7 @@ export interface LandInput {
   frontageWidth: number | null;
   isCornerLot: boolean;
   surveyFile: File | null;
+  polygon?: GeoPoint[];
 }
 
 export interface RegulatoryInput {
